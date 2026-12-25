@@ -21,32 +21,40 @@ build: []
 # The stages the pipeline drives. Each one is the forge-register CLI, which
 # is how the pipeline stays the index's only writer.
 test:
+  - name: lint-license
+    runner: forge://license-lint
+
   - name: process
     runner: forge://generic-test-runner
     spec:
       command: forge-register
-      args: [process]
+      args:
+        - process
 
   - name: evaluate
     runner: forge://generic-test-runner
     spec:
       command: forge-register
-      args: [evaluate]
+      args:
+        - evaluate
 
   - name: status
     runner: forge://generic-test-runner
     spec:
       command: forge-register
-      args: [status]
+      args:
+        - status
 
   - name: canary
     runner: forge://generic-test-runner
     spec:
       command: sh
-      args: ["hack/canary.sh"]
+      args:
+        - "hack/canary.sh"
 
   - name: publish-members
     runner: forge://generic-test-runner
     spec:
       command: sh
-      args: ["hack/publish-members.sh"]
+      args:
+        - "hack/publish-members.sh"
