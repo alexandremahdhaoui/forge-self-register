@@ -16,23 +16,14 @@
 
 set -eu
 
-# Publish every toolchain member into the internal track, with the newest
-# minted revision as provenance. The revision record pins each member's
-# sha, so a consumer resolves the exact proven tuple with no version typed.
-#
-# The version label is the member's newest tag, or a dev label carrying the
-# proven sha when no tag exists yet. The provenance record is what pins;
-# the label is what humans read.
-
 ROOT="${1:-..}"
-STATE="$ROOT/forge-self-state/revisions"
 
-[ -d "$STATE" ] || { echo "publish-members: no revisions at $STATE; run the workspace pipeline first" >&2; exit 1; }
+PROVENANCE="${FORGE_CI_REVISION:-}"
+[ -n "$PROVENANCE" ] || { echo "publish-members: FORGE_CI_REVISION is not set. forge-ci sets it to the revision of the run, so start this stage with forge-ci" >&2; exit 1; }
 
-RECORD=$(grep -l '"forge"' "$STATE"/*.json 2>/dev/null | xargs ls -t 2>/dev/null | head -1)
-[ -n "$RECORD" ] || { echo "publish-members: no revision covers the toolchain; run the workspace pipeline first" >&2; exit 1; }
+RECORD="$ROOT/forge-self-state/revisions/$PROVENANCE.json"
+[ -f "$RECORD" ] || { echo "publish-members: the revision $PROVENANCE has no record at $RECORD" >&2; exit 1; }
 
-PROVENANCE=$(basename "$RECORD" .json)
 echo "publish-members: provenance $PROVENANCE"
 
 publish() {
@@ -51,16 +42,11 @@ publish() {
 }
 
 for repo in forge forge-ci forge-factory forge-register \
-    forge-ci-spec forge-revision-spec forge-register-spec; do
+    forge-ci-spec forge-revision-spec forge-register-spec \
+    forge-dev-codegen forge-engine-kubernetes forge-engine-container testenv-vm; do
     publish "$repo"
 done
 
-# The toolchain image, under the version the release stage just cut: the
-# factory's own tag is the release line, and release-container pushed the
-# image under that same number before this substage ran. This is what lets
-# the pipeline's own jobs resolve their container from this register with
-# nobody editing the pin, and a consumer register can copy the record from
-# here rather than from a hand.
 image_version=$(git -C "$ROOT/forge-self-factory" describe --tags --abbrev=0 2>/dev/null || true)
 if [ -n "$image_version" ]; then
     forge-register publish --provenance "$PROVENANCE" \
@@ -70,3 +56,5 @@ else
 fi
 
 echo "publish-members: every member is on the internal track at $PROVENANCE"
+
+forge-register evaluate
